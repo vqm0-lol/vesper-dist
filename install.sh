@@ -613,10 +613,12 @@ PY
   cp -f "$LIB/ui/launcher.sh" "$launcher"
   chmod 0755 "$launcher"
 
-  local icon_dir="$HOME/.local/share/icons/hicolor/256x256/apps"
   if [ -f "$LIB/assets/vqm0.png" ]; then
-    mkdir -p "$icon_dir"
-    cp -f "$LIB/assets/vqm0.png" "$icon_dir/vqm0.png"
+    local icon_dir
+    for icon_dir in "$HOME/.local/share/icons/hicolor/256x256/apps" "$HOME/.local/share/icons/hicolor/512x512/apps"; do
+      mkdir -p "$icon_dir"
+      cp -f "$LIB/assets/vqm0.png" "$icon_dir/vqm0.png"
+    done
   fi
 
   mkdir -p "$XDG_DATA_HOME/applications"
@@ -630,6 +632,7 @@ Icon=vqm0
 Terminal=false
 Categories=Game;Utility;
 StartupNotify=true
+StartupWMClass=vqm0
 EOF
   if command -v update-desktop-database >/dev/null 2>&1; then update-desktop-database "$XDG_DATA_HOME/applications" >/dev/null 2>&1 || true; fi
 

@@ -1,28 +1,28 @@
 {
-  "version": "3.0.19",
-  "releasedAt": "2026-12-28T16:21:24Z",
+  "version": "3.0.20",
+  "releasedAt": "2026-12-28T16:30:16Z",
   "repo": "vqm0-lol/vesper-dist",
   "bundle": {
-    "version": "3.0.19",
+    "version": "3.0.20",
     "flavor": "release",
-    "url": "https://github.com/vqm0-lol/vesper-dist/releases/download/bootstrap-3.0.19/vesper-bootstrap-3.0.19-release.tar.gz",
-    "sha256": "69479d9a9d87f49ca3092b276f04cdfc3dd8181933b5cf96a357f943e9106c53",
-    "size": 10862691
+    "url": "https://github.com/vqm0-lol/vesper-dist/releases/download/bootstrap-3.0.20/vesper-bootstrap-3.0.20-release.tar.gz",
+    "sha256": "ebe6449f6298ae6272aa19ded4ff01080fc63996ddc6def88b0fdc740cfe80a5",
+    "size": 10862690
   },
   "builds": {
     "release": {
-      "version": "3.0.19",
+      "version": "3.0.20",
       "flavor": "release",
-      "url": "https://github.com/vqm0-lol/vesper-dist/releases/download/bootstrap-3.0.19/vesper-bootstrap-3.0.19-release.tar.gz",
-      "sha256": "69479d9a9d87f49ca3092b276f04cdfc3dd8181933b5cf96a357f943e9106c53",
-      "size": 10862691
+      "url": "https://github.com/vqm0-lol/vesper-dist/releases/download/bootstrap-3.0.20/vesper-bootstrap-3.0.20-release.tar.gz",
+      "sha256": "ebe6449f6298ae6272aa19ded4ff01080fc63996ddc6def88b0fdc740cfe80a5",
+      "size": 10862690
     },
     "developer": {
-      "version": "3.0.19",
+      "version": "3.0.20",
       "flavor": "developer",
-      "url": "https://github.com/vqm0-lol/vesper-dist/releases/download/bootstrap-3.0.19/vesper-bootstrap-3.0.19-developer.tar.gz",
-      "sha256": "f7a9285b7089af05298e9fe114fe1e6caf4ecb576990f5406bec7373bc2ef311",
-      "size": 10861698
+      "url": "https://github.com/vqm0-lol/vesper-dist/releases/download/bootstrap-3.0.20/vesper-bootstrap-3.0.20-developer.tar.gz",
+      "sha256": "34c87b8489a0ff2c7bb8655739ab3fb3219abd91ba480a6c6b021350a9934e56",
+      "size": 10861703
     }
   }
 }

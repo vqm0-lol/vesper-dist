@@ -31,6 +31,8 @@ LIB="${VQM0_LIB_DIR:-$(dirname "$XDG_DATA_HOME")/lib/vesper}"
 CONFIG="${VQM0_CONFIG_DIR:-$HOME/.config/vesper}"
 BIN="$HOME/.local/bin"
 PORT="${VESPER_UI_PORT:-5179}"
+ELECTRON_VERSION="33.4.11"
+ELECTRON_SHA256="212d431c7c916292311c797cd91f84467c5abd6e6983cf24b162efff64cee8a9"
 
 say() { printf '\033[1;35m[vqm0]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[vqm0]\033[0m %s\n' "$*" >&2; }
@@ -341,6 +343,60 @@ python_ok() {
   command -v python3 >/dev/null 2>&1 || command -v python >/dev/null 2>&1
 }
 
+ensure_electron() {
+  if [ "${VQM0_SKIP_ELECTRON:-0}" = "1" ]; then say "Skipping Electron runtime (VQM0_SKIP_ELECTRON=1)"; return 0; fi
+  local bin="$LIB/electron/dist/electron" ver_file="$LIB/electron/dist/version"
+  if [ -x "$bin" ] && [ -f "$ver_file" ] && [ "$(tr -d '\r\n' < "$ver_file")" = "$ELECTRON_VERSION" ]; then
+    return 0
+  fi
+  case "$(uname -m 2>/dev/null || printf unknown)" in
+    x86_64|amd64) ;;
+    *) warn "Electron runtime is x86_64 only (arch: $(uname -m 2>/dev/null || printf unknown))"; return 1 ;;
+  esac
+  say "Downloading Electron $ELECTRON_VERSION app runtime"
+  local zip="$WORK/electron.zip"
+  http_get "https://github.com/electron/electron/releases/download/v$ELECTRON_VERSION/electron-v$ELECTRON_VERSION-linux-x64.zip" "$zip" \
+    || die "could not download Electron runtime"
+  local got
+  got="$(sha256_file "$zip")"
+  [ "$got" = "$ELECTRON_SHA256" ] || die "Electron runtime checksum mismatch (got $got)"
+  rm -rf "$LIB/electron.new"
+  mkdir -p "$LIB/electron.new"
+  local py
+  py="$(command -v python3 || command -v python || true)"
+  if [ -n "$py" ]; then
+    "$py" - "$zip" "$LIB/electron.new" <<'PY' || die "could not extract Electron runtime"
+import os, sys, zipfile
+archive, dest = sys.argv[1], sys.argv[2]
+root = os.path.abspath(dest)
+with zipfile.ZipFile(archive) as z:
+    for member in z.infolist():
+        target = os.path.abspath(os.path.join(root, member.filename))
+        if target != root and not target.startswith(root + os.sep):
+            raise SystemExit('unsafe archive path')
+        z.extract(member, root)
+    for member in z.infolist():
+        if member.is_dir():
+            continue
+        target = os.path.abspath(os.path.join(root, member.filename))
+        mode = (member.external_attr >> 16) & 0o777
+        if mode:
+            os.chmod(target, mode)
+PY
+  elif command -v unzip >/dev/null 2>&1; then
+    unzip -q "$zip" -d "$LIB/electron.new" || die "could not extract Electron runtime"
+  else
+    die "python3 or unzip is required to extract Electron"
+  fi
+  [ -x "$LIB/electron.new/electron" ] || die "Electron runtime archive had no electron binary"
+  chmod 0755 "$LIB/electron.new/electron"
+  rm -rf "$LIB/electron"
+  mkdir -p "$LIB/electron"
+  mv "$LIB/electron.new" "$LIB/electron/dist"
+  log_line "installed Electron $ELECTRON_VERSION to $LIB/electron/dist"
+  say "Electron $ELECTRON_VERSION installed"
+}
+
 # ---------------------------------------------------------------------------
 # Downloaded asset helpers (Nightcap, Voidstrap, Sober best-effort)
 # ---------------------------------------------------------------------------
@@ -545,6 +601,7 @@ print(f'installed {copied} files ({flavor} {version})')
 PY
   say "Runtime installed to $LIB and $DATA"
 
+  ensure_electron
   install_nightcap
   install_voidstrap_sober
 
@@ -552,52 +609,15 @@ PY
   local node_ref
   if [ -x "$LIB/node/bin/node" ]; then node_ref="$LIB/node/bin/node"; else node_ref="$(command -v node)"; fi
   local launcher="$BIN/vqm0"
-  cat > "$launcher" <<EOF
-#!/usr/bin/env bash
-# vqm0.lol launcher (installed by install.sh)
-set -uo pipefail
-DATA="$DATA"
-LIB="$LIB"
-PORT="\${VESPER_UI_PORT:-$PORT}"
-NODE="$node_ref"
-[ -x "\$NODE" ] || NODE="\$(command -v node || true)"
-[ -x "\$NODE" ] || NODE="\$LIB/node/bin/node"
-[ -x "\$NODE" ] || { echo "vqm0: node runtime missing" >&2; exit 1; }
-UPDATED=0
-if [ -x "\$LIB/ui/updater.sh" ]; then
-  "\$LIB/ui/updater.sh" || rc=\$?
-  rc=\${rc:-0}
-  if [ "\$rc" = "10" ]; then UPDATED=1; fi
-  unset rc
-fi
-if [ "\$UPDATED" = "1" ]; then
-  pkill -f -- "\$LIB/ui/server.mjs" >/dev/null 2>&1 || true
-  sleep 0.5
-fi
-if ! curl -s -o /dev/null --max-time 1 "http://127.0.0.1:\$PORT/" 2>/dev/null; then
-  mkdir -p "\$DATA"
-  ( cd "\$LIB/ui" && VESPER_UI_PORT="\$PORT" VESPER_NO_BROWSER=1 VESPER_SOBER_VAR="\${VESPER_SOBER_VAR:-\$DATA/root}" \\
-      setsid "\$NODE" "\$LIB/ui/server.mjs" >>"\$DATA/ui.log" 2>&1 </dev/null & )
-  for _ in \$(seq 1 80); do
-    curl -s -o /dev/null --max-time 1 "http://127.0.0.1:\$PORT/" 2>/dev/null && break
-    sleep 0.25
-  done
-fi
-URL="http://127.0.0.1:\$PORT/ui/"
-if [ "\${1:-}" = "--no-open" ]; then echo "\$URL"; exit 0; fi
-for b in helium-browser chromium chromium-browser google-chrome brave librewolf; do
-  if command -v "\$b" >/dev/null 2>&1; then exec "\$b" --new-window --app="\$URL" --class=vqm0; fi
-done
-for b in firefox firefox-esr firefox-bin waterfox; do
-  if command -v "\$b" >/dev/null 2>&1; then
-    mkdir -p "\$DATA/firefox-profile"
-    exec "\$b" --no-remote --profile "\$DATA/firefox-profile" --new-window "\$URL"
-  fi
-done
-if command -v xdg-open >/dev/null 2>&1; then exec xdg-open "\$URL"; fi
-echo "vqm0 panel: \$URL"
-EOF
+  [ -f "$LIB/ui/launcher.sh" ] || die "installed bundle is missing ui/launcher.sh"
+  cp -f "$LIB/ui/launcher.sh" "$launcher"
   chmod 0755 "$launcher"
+
+  local icon_dir="$HOME/.local/share/icons/hicolor/256x256/apps"
+  if [ -f "$LIB/assets/vqm0.png" ]; then
+    mkdir -p "$icon_dir"
+    cp -f "$LIB/assets/vqm0.png" "$icon_dir/vqm0.png"
+  fi
 
   mkdir -p "$XDG_DATA_HOME/applications"
   cat > "$XDG_DATA_HOME/applications/vqm0.desktop" <<EOF
@@ -619,9 +639,9 @@ EOF
     say "Launching vqm0"
     setsid "$launcher" >/dev/null 2>&1 </dev/null &
   else
-    say "Start with: $launcher   (or run: $launcher --no-open to print the URL)"
+    say "Start with: $launcher   (run: $launcher --no-open to print the local panel URL)"
   fi
-  say "Done. vqm0 panel: http://127.0.0.1:$PORT/ui/"
+  say "Done. vqm0 app installed — launch it from your app menu or: $launcher"
 }
 
 main "$@"

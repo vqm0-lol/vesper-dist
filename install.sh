@@ -621,7 +621,7 @@ EOF
   else
     say "Start with: $launcher   (or run: $launcher --no-open to print the URL)"
   fi
-  say "Done. Sign in with GitHub or create an account to unlock the injector and build for your account."
+  say "Done. vqm0 panel: http://127.0.0.1:$PORT/ui/"
 }
 
 main "$@"
